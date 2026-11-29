@@ -1,0 +1,2049 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Coin Vacuum — Telegram Mini App</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --bg-main: #0b0f19;
+      --bg-card: #131a2a;
+      --bg-card-inner: #0e1422;
+      --bg-btn: #182236;
+      --bg-btn-active: #23324f;
+      --border-subtle: rgba(255, 255, 255, 0.08);
+      --border-gold: rgba(245, 184, 46, 0.35);
+      --border-green: rgba(16, 185, 129, 0.35);
+      --text-main: #f3f6fc;
+      --text-muted: #8b9bb4;
+      --gold: #f5b82e;
+      --orange: #fb923c;
+      --green: #10b981;
+      --red: #f43f5e;
+      --cyan: #38bdf8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      min-height: 100%;
+      background-color: var(--bg-main);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Arial, sans-serif;
+      overflow-x: hidden;
+    }
+
+    body {
+      display: flex;
+      justify-content: center;
+      padding: calc(8px + env(safe-area-inset-top, 0px)) 12px calc(14px + env(safe-area-inset-bottom, 0px));
+    }
+
+    .app {
+      width: 100%;
+      max-width: 440px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    /* Верхняя полоса лиги и серий */
+    .league-bar {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 7px 11px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11.5px;
+    }
+
+    .league-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-weight: 800;
+      color: var(--green);
+    }
+
+    .league-badge.tier-1 { color: var(--cyan); }
+    .league-badge.tier-2 { color: var(--gold); }
+    .league-badge.tier-3 { color: var(--orange); }
+
+    .streak-pills {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .pill {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      padding: 3px 7px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-main);
+      white-space: nowrap;
+    }
+
+    .pill.gold {
+      color: var(--gold);
+      border-color: rgba(245, 184, 46, 0.3);
+    }
+
+    /* 3 карточки статистики */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 7px;
+    }
+
+    .stat-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 14px;
+      padding: 8px 9px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-width: 0;
+    }
+
+    .stat-card.gold-border { border-color: var(--border-gold); }
+    .stat-card.green-border { border-color: var(--border-green); }
+
+    .stat-label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      font-size: 11px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-bottom: 4px;
+    }
+
+    .stat-label .sub-green {
+      color: var(--green);
+      font-weight: 700;
+    }
+
+    .stat-value-row {
+      display: flex;
+      align-items: baseline;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+
+    .stat-num {
+      font-size: clamp(18px, 5vw, 22px);
+      font-weight: 800;
+      line-height: 1.1;
+    }
+
+    .stat-num.gold { color: var(--gold); }
+    .stat-num.green { color: var(--green); }
+
+    .stat-unit {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    .stat-unit.gold { color: var(--gold); }
+
+    .stat-sub {
+      margin-top: 3px;
+      font-size: 10.5px;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+    }
+
+    .stat-sub b { color: var(--text-main); }
+
+    .vault-status {
+      font-size: 10.5px;
+      font-weight: 700;
+      margin-top: 3px;
+      color: #fda4af;
+    }
+
+    .vault-status.locked-in {
+      color: var(--green);
+    }
+
+    .hearts-compact {
+      color: #fb7185;
+      font-size: 10.5px;
+      font-weight: 800;
+      letter-spacing: 0.4px;
+      white-space: nowrap;
+    }
+
+    /* Прогресс-бар до вывода */
+    .progress-box {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 7px 11px;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+
+    .progress-label {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--gold);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .progress-track {
+      flex: 1;
+      height: 7px;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 999px;
+      overflow: hidden;
+      min-width: 40px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #f59e0b, #fbbf24);
+      border-radius: 999px;
+      transition: width 0.25s ease;
+    }
+
+    .progress-pct {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--text-muted);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    /* Вертикальная игровая арена */
+    .arena-wrapper {
+      position: relative;
+      width: 100%;
+      background: var(--bg-card-inner);
+      border: 1px solid var(--border-subtle);
+      border-radius: 16px;
+      min-height: 310px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      touch-action: none;
+      transition: border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .arena-wrapper.league-1 { border-color: rgba(56, 189, 248, 0.45); }
+    .arena-wrapper.league-2 { border-color: rgba(245, 184, 46, 0.5); }
+    .arena-wrapper.league-3 { border-color: rgba(249, 115, 22, 0.65); }
+
+    .status-chip {
+      position: absolute;
+      top: 9px;
+      left: 10px;
+      z-index: 4;
+      background: rgba(11, 15, 25, 0.88);
+      border: 1px solid rgba(244, 63, 94, 0.55);
+      color: #fecdd3;
+      border-radius: 10px;
+      padding: 4px 9px;
+      font-size: 11px;
+      font-weight: 800;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.15s ease;
+    }
+
+    .status-chip.visible {
+      opacity: 1;
+    }
+
+    .bag-chip {
+      position: absolute;
+      top: 9px;
+      right: 10px;
+      z-index: 4;
+      background: rgba(11, 15, 25, 0.82);
+      border: 1px solid rgba(245, 184, 46, 0.35);
+      color: #fde68a;
+      border-radius: 10px;
+      padding: 4px 9px;
+      font-size: 10.5px;
+      font-weight: 800;
+      display: none;
+      pointer-events: none;
+    }
+
+    .arena-wrapper.playing .bag-chip {
+      display: block;
+    }
+
+    canvas#gameCanvas {
+      display: block;
+      width: 100%;
+      aspect-ratio: 4 / 3.45;
+      max-height: 360px;
+    }
+
+    .overlay {
+      position: relative;
+      z-index: 5;
+      width: 100%;
+      padding: 16px 14px 18px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      background: radial-gradient(circle at top, rgba(56, 189, 248, 0.1), transparent 65%), var(--bg-card-inner);
+    }
+
+    .overlay.hidden { display: none; }
+
+    .arena-wrapper.playing canvas#gameCanvas { display: block; }
+    .arena-wrapper:not(.playing) canvas#gameCanvas { display: none; }
+
+    .hero-badge {
+      width: 48px;
+      height: 48px;
+      border-radius: 15px;
+      background: linear-gradient(135deg, #38bdf8, #0284c7);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 25px;
+      box-shadow: 0 8px 20px rgba(56, 189, 248, 0.28);
+      margin-bottom: 8px;
+      flex-shrink: 0;
+    }
+
+    .overlay-title {
+      font-size: clamp(18px, 5.2vw, 22px);
+      font-weight: 900;
+      letter-spacing: 0.4px;
+      margin-bottom: 6px;
+      line-height: 1.15;
+    }
+
+    .overlay-desc {
+      font-size: clamp(12px, 3.3vw, 13px);
+      line-height: 1.42;
+      color: #c2cde0;
+      max-width: 335px;
+      margin-bottom: 13px;
+    }
+
+    .overlay-desc .hl-green { color: var(--green); font-weight: 700; }
+    .overlay-desc .hl-gold { color: var(--gold); font-weight: 700; }
+    .overlay-desc .hl-cyan { color: var(--cyan); font-weight: 700; }
+    .overlay-desc .hl-red { color: #fda4af; font-weight: 700; }
+
+    .overlay-actions {
+      width: 100%;
+      max-width: 285px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .btn-start {
+      width: 100%;
+      padding: 12px 16px;
+      border: none;
+      border-radius: 12px;
+      background: linear-gradient(180deg, #10b981, #059669);
+      color: #04130d;
+      font-size: 14px;
+      font-weight: 900;
+      letter-spacing: 0.3px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      box-shadow: 0 6px 18px rgba(16, 185, 129, 0.28);
+    }
+
+    .btn-start:active { transform: scale(0.97); }
+
+    .btn-life-buy {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid rgba(244, 63, 94, 0.6);
+      background: linear-gradient(180deg, rgba(244, 63, 94, 0.26), rgba(244, 63, 94, 0.12));
+      color: #ffe4e6;
+      font-size: 12.5px;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .btn-life-buy.hidden { display: none; }
+
+    /* Панель Пауза / Вывести */
+    .btn-pause-withdraw {
+      width: 100%;
+      padding: 10px 14px;
+      border-radius: 13px;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-card);
+      color: var(--text-main);
+      font-size: 13px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      cursor: pointer;
+    }
+
+    .btn-pause-withdraw.active-pause {
+      border-color: rgba(251, 191, 36, 0.55);
+      background: #1a2236;
+    }
+
+    .pause-controls {
+      display: none;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .pause-controls.open { display: grid; }
+
+    .btn-sub-action {
+      padding: 10px 10px;
+      border-radius: 12px;
+      border: 1px solid var(--border-subtle);
+      font-size: 12.5px;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+    }
+
+    .btn-resume {
+      background: rgba(16, 185, 129, 0.16);
+      border-color: rgba(16, 185, 129, 0.45);
+      color: #a7f3d0;
+    }
+
+    .btn-withdraw-now {
+      background: var(--bg-card);
+      color: var(--text-muted);
+    }
+
+    .btn-withdraw-now.ready {
+      background: linear-gradient(180deg, rgba(245, 184, 46, 0.25), rgba(245, 184, 46, 0.1));
+      border-color: var(--gold);
+      color: #ffe08a;
+    }
+
+    /* Крупные кнопки Влево / Вправо */
+    .steer-controls {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 9px;
+    }
+
+    .steer-btn {
+      height: 64px;
+      background: var(--bg-btn);
+      border: 1px solid var(--border-subtle);
+      border-radius: 15px;
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.4px;
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: background 0.08s ease, transform 0.08s ease;
+    }
+
+    .steer-btn:active,
+    .steer-btn.pressed {
+      background: var(--bg-btn-active);
+      transform: scale(0.98);
+      border-color: rgba(56, 189, 248, 0.45);
+    }
+
+    /* Ежедневные задания */
+    .quests-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 14px;
+      padding: 10px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .quests-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--text-main);
+    }
+
+    .quests-header span {
+      font-size: 11px;
+      color: var(--gold);
+      font-weight: 700;
+    }
+
+    .quest-item {
+      background: var(--bg-card-inner);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      padding: 7px 9px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .quest-info {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .quest-title {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .quest-prog {
+      font-size: 10.5px;
+      color: var(--text-muted);
+    }
+
+    .quest-btn {
+      padding: 5px 9px;
+      border-radius: 8px;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-btn);
+      color: var(--text-muted);
+      font-size: 11px;
+      font-weight: 800;
+      white-space: nowrap;
+      cursor: default;
+    }
+
+    .quest-btn.claimable {
+      background: linear-gradient(180deg, #f59e0b, #d97706);
+      color: #0b0f19;
+      border-color: #fbbf24;
+      cursor: pointer;
+    }
+
+    .quest-btn.done {
+      background: rgba(16, 185, 129, 0.15);
+      color: var(--green);
+      border-color: rgba(16, 185, 129, 0.35);
+    }
+
+    /* Тост */
+    .toast {
+      position: fixed;
+      bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: #1e293b;
+      color: #f8fafc;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      padding: 10px 16px;
+      border-radius: 12px;
+      font-size: 12.5px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 50;
+      max-width: 92%;
+      text-align: center;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45);
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- Лига мощности и серии -->
+    <div class="league-bar">
+      <div class="league-badge" id="leagueBadge">🌀 Тяга: Базовая</div>
+      <div class="streak-pills">
+        <div class="pill gold" id="runStreakPill">🔥 Серия: 0</div>
+        <div class="pill" id="dailyStreakPill">📅 1 дн.</div>
+      </div>
+    </div>
+
+    <!-- 3 карточки статистики -->
+    <div class="stats-grid">
+      <div class="stat-card gold-border">
+        <div class="stat-label">🎒 В мешке</div>
+        <div class="stat-value-row">
+          <span class="stat-num gold" id="sessionCoins">0</span>
+          <span class="stat-unit">/ 10 🔓</span>
+        </div>
+        <div class="vault-status" id="vaultStatus">До сейфа: 10 🪙</div>
+      </div>
+
+      <div class="stat-card green-border">
+        <div class="stat-label">⚡ Скорость <span class="sub-green" id="speedTier">Ур. 0</span></div>
+        <div class="stat-value-row">
+          <span class="stat-num green" id="speedMult">x1.00</span>
+        </div>
+        <div class="stat-sub">Бонус: <b id="streakBonusHud">+0</b></div>
+      </div>
+
+      <div class="stat-card">
+        <div class="stat-label">🔐 Сейф</div>
+        <div class="stat-value-row">
+          <span class="stat-num" id="safeVault">0</span>
+          <span class="stat-unit gold">COIN</span>
+        </div>
+        <div class="stat-sub">
+          <span>Рек: <b id="bestScore">0</b></span>
+          <span class="hearts-compact" id="heartsHud">❤️❤️❤️</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Прогресс-бар до вывода -->
+    <div class="progress-box">
+      <div class="progress-label">Вывод из сейфа: 100 🪙</div>
+      <div class="progress-track">
+        <div class="progress-fill" id="progressFill"></div>
+      </div>
+      <div class="progress-pct" id="progressPct">0%</div>
+    </div>
+
+    <!-- Вертикальное игровое поле -->
+    <div class="arena-wrapper" id="arenaWrapper">
+      <div class="status-chip" id="statusChip">⚡ Удар! Тряска 3.0с (без сбора)</div>
+      <div class="bag-chip" id="bagChip">🎒 Мешок: 0%</div>
+      <canvas id="gameCanvas"></canvas>
+
+      <div class="overlay" id="startOverlay">
+        <div class="hero-badge">🧹</div>
+        <div class="overlay-title" id="overlayTitle">COIN VACUUM</div>
+        <div class="overlay-desc" id="overlayDesc">
+          Ведите <span class="hl-cyan">пылесос</span> по вертикальным дорожкам, засасывайте <span class="hl-gold">монеты</span> (мешок растёт!) и уклоняйтесь от <span class="hl-red">камней</span>.<br/>
+          Камень отнимает жизнь и вызывает <span class="hl-red">3 сек тряски</span> без всасывания. Редкий артефакт <span class="hl-green">❤️</span> плюсуется даже сверх 3 жизней!
+        </div>
+        <div class="overlay-actions">
+          <button class="btn-life-buy hidden" id="buyLifeBtn">❤ Купить жизнь за 25 COIN</button>
+          <button class="btn-start" id="startBtn">▶ ЗАПУСТИТЬ ПЫЛЕСОС</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Кнопка Пауза / Вывести -->
+    <button class="btn-pause-withdraw" id="pauseWithdrawBtn">
+      ⏸ Пауза / Вывести (от 100 🪙)
+    </button>
+
+    <!-- Дополнительные кнопки при паузе -->
+    <div class="pause-controls" id="pauseControls">
+      <button class="btn-sub-action btn-resume" id="resumeBtn">▶ Продолжить</button>
+      <button class="btn-sub-action btn-withdraw-now" id="withdrawNowBtn">💰 Вывести</button>
+    </div>
+
+    <!-- Управление Влево / Вправо -->
+    <div class="steer-controls">
+      <button class="steer-btn" id="leftBtn" type="button" aria-label="Влево">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="15 18 9 12 15 6"></polyline>
+        </svg>
+        ВЛЕВО
+      </button>
+      <button class="steer-btn" id="rightBtn" type="button" aria-label="Вправо">
+        ВПРАВО
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="9 18 15 12 9 6"></polyline>
+        </svg>
+      </button>
+    </div>
+
+    <!-- Ежедневные задания -->
+    <div class="quests-card">
+      <div class="quests-header">
+        <div>🎯 Ежедневные задания</div>
+        <span>Награда сразу в Сейф</span>
+      </div>
+      <div id="questsList"></div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+    if (tg) {
+      tg.ready();
+      tg.expand();
+      if (typeof tg.requestFullscreen === "function") {
+        try { tg.requestFullscreen(); } catch (_) {}
+      }
+      if (typeof tg.disableVerticalSwipes === "function") {
+        try { tg.disableVerticalSwipes(); } catch (_) {}
+      }
+      if (tg.setHeaderColor) tg.setHeaderColor("#0b0f19");
+      if (tg.setBackgroundColor) tg.setBackgroundColor("#0b0f19");
+    }
+
+    function haptic(type = "light") {
+      if (!tg || !tg.HapticFeedback) return;
+      try {
+        if (type === "success" || type === "error" || type === "warning") {
+          tg.HapticFeedback.notificationOccurred(type);
+        } else {
+          tg.HapticFeedback.impactOccurred(type);
+        }
+      } catch (_) {}
+    }
+
+    const arenaWrapper = document.getElementById("arenaWrapper");
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+    const startOverlay = document.getElementById("startOverlay");
+    const overlayTitle = document.getElementById("overlayTitle");
+    const overlayDesc = document.getElementById("overlayDesc");
+    const startBtn = document.getElementById("startBtn");
+    const buyLifeBtn = document.getElementById("buyLifeBtn");
+    const pauseWithdrawBtn = document.getElementById("pauseWithdrawBtn");
+    const pauseControls = document.getElementById("pauseControls");
+    const resumeBtn = document.getElementById("resumeBtn");
+    const withdrawNowBtn = document.getElementById("withdrawNowBtn");
+    const leftBtn = document.getElementById("leftBtn");
+    const rightBtn = document.getElementById("rightBtn");
+
+    const leagueBadgeEl = document.getElementById("leagueBadge");
+    const runStreakPillEl = document.getElementById("runStreakPill");
+    const dailyStreakPillEl = document.getElementById("dailyStreakPill");
+    const sessionCoinsEl = document.getElementById("sessionCoins");
+    const vaultStatusEl = document.getElementById("vaultStatus");
+    const speedTierEl = document.getElementById("speedTier");
+    const speedMultEl = document.getElementById("speedMult");
+    const streakBonusHudEl = document.getElementById("streakBonusHud");
+    const safeVaultEl = document.getElementById("safeVault");
+    const bestScoreEl = document.getElementById("bestScore");
+    const heartsHudEl = document.getElementById("heartsHud");
+    const statusChipEl = document.getElementById("statusChip");
+    const bagChipEl = document.getElementById("bagChip");
+    const progressFillEl = document.getElementById("progressFill");
+    const progressPctEl = document.getElementById("progressPct");
+    const questsListEl = document.getElementById("questsList");
+    const toastEl = document.getElementById("toast");
+
+    const LOGICAL_W = 400;
+    const LOGICAL_H = 345;
+    const DPR = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = LOGICAL_W * DPR;
+    canvas.height = LOGICAL_H * DPR;
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+
+    const LANES = 4;
+    const SIDE_PAD = 36;
+    const LANE_W = (LOGICAL_W - SIDE_PAD * 2) / LANES;
+    const HERO_Y = LOGICAL_H - 68;
+
+    const WITHDRAW_MIN = 100;
+    const LIFE_COST = 25;
+    const START_LIVES = 3;
+    const VAULT_UNLOCK_COINS = 10;
+    const SHAKE_INVULN_MS = 3000;
+    const BREAKDOWN_DURATION_MS = 1850; // Длительность красивой анимации поломки и рассыпания монет
+
+    let safeVault = Number(localStorage.getItem("cv_vault") || 0);
+    let bestScore = Number(localStorage.getItem("cv_best") || 0);
+
+    const todayKey = new Date().toISOString().slice(0, 10);
+    let dailyData = JSON.parse(localStorage.getItem("cv_daily") || "null");
+    if (!dailyData || dailyData.date !== todayKey) {
+      const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+      const nextStreak = dailyData && dailyData.date === yesterday ? (dailyData.streak || 1) + 1 : 1;
+      dailyData = {
+        date: todayKey,
+        streak: nextStreak,
+        qRun30: 0,
+        qHearts: 0,
+        qSafe50: 0,
+        claimed: {}
+      };
+      localStorage.setItem("cv_daily", JSON.stringify(dailyData));
+    }
+
+    const QUEST_DEFS = [
+      { id: "qRun30", title: "Набери 30 монет в мешок за забег", target: 30, reward: 15, getVal: () => dailyData.qRun30 },
+      { id: "qHearts", title: "Найди редкий артефакт ❤️", target: 1, reward: 20, getVal: () => dailyData.qHearts },
+      { id: "qSafe50", title: "Пополни Сейф на 50 монет за день", target: 50, reward: 25, getVal: () => dailyData.qSafe50 }
+    ];
+
+    function saveDaily() {
+      localStorage.setItem("cv_daily", JSON.stringify(dailyData));
+    }
+
+    function saveVault() {
+      localStorage.setItem("cv_vault", String(safeVault));
+    }
+
+    // Состояние игрового заезда
+    let currentLane = 1;
+    let heroX = getLaneCenter(1);
+    let smoothSpeedMult = 1.0;
+
+    let sessionCoins = 0;
+    let sessionVaulted = 0;
+    let runStreak = 0;
+    let streakBonusEarned = 0;
+    let vaultUnlockedInRun = false;
+
+    let lives = START_LIVES;
+    let shakeTimer = 0;
+
+    // Состояние анимации финальной поломки пылесоса
+    let isBreakingDown = false;
+    let breakdownTimer = 0;
+    let breakdownParts = [];
+    let spilledCoins = [];
+    let smokePuffs = [];
+
+    let items = [];
+    let suckedItems = [];
+    let particles = [];
+    let spawnCooldown = 0;
+    let heartCooldown = 32; // Редкий артефакт: первое появление через 28-42 сек
+    let roadOffset = 0;
+
+    let pendingReviveSnapshot = null;
+    let isRunning = false;
+    let isPaused = false;
+    let lastTime = 0;
+    let animFrameId = null;
+    let toastTimer = null;
+
+    function getLaneCenter(laneIdx) {
+      return SIDE_PAD + LANE_W * laneIdx + LANE_W / 2;
+    }
+
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2700);
+    }
+
+    function getTotalRunCoins() {
+      return sessionCoins + sessionVaulted;
+    }
+
+    function getSpeedLevel() {
+      return Math.floor(getTotalRunCoins() / 10);
+    }
+
+    function getTargetSpeedMultiplier() {
+      return 1 + getSpeedLevel() * 0.1;
+    }
+
+    function getLeagueInfo(level) {
+      if (level >= 5) return { name: "🔥 Турбо-циклон", cls: "tier-3", arenaCls: "league-3" };
+      if (level >= 3) return { name: "⚡ Гипер-тяга", cls: "tier-2", arenaCls: "league-2" };
+      if (level >= 1) return { name: "🚀 Ускорение", cls: "tier-1", arenaCls: "league-1" };
+      return { name: "🌀 Базовая", cls: "", arenaCls: "" };
+    }
+
+    function renderHeartsVisual(currentLives) {
+      const count = Math.max(0, currentLives);
+      if (count === 0) {
+        heartsHudEl.textContent = "🖤🖤🖤";
+      } else if (count <= 3) {
+        heartsHudEl.textContent = "❤️".repeat(count) + "🖤".repeat(3 - count);
+      } else {
+        heartsHudEl.textContent = `❤️❤️❤️+${count - 3}`;
+      }
+    }
+
+    function renderQuests() {
+      questsListEl.innerHTML = "";
+      QUEST_DEFS.forEach(q => {
+        const cur = Math.min(q.target, q.getVal());
+        const claimed = Boolean(dailyData.claimed[q.id]);
+        const ready = cur >= q.target && !claimed;
+
+        const row = document.createElement("div");
+        row.className = "quest-item";
+
+        const info = document.createElement("div");
+        info.className = "quest-info";
+        info.innerHTML = `
+          <div class="quest-title">${q.title}</div>
+          <div class="quest-prog">Прогресс: ${cur} / ${q.target} • Награда: +${q.reward} COIN</div>
+        `;
+
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "quest-btn" + (claimed ? " done" : ready ? " claimable" : "");
+        btn.textContent = claimed ? "✓ Получено" : ready ? `Забрать +${q.reward}` : `${cur}/${q.target}`;
+
+        if (ready) {
+          btn.addEventListener("click", () => {
+            dailyData.claimed[q.id] = true;
+            saveDaily();
+            safeVault += q.reward;
+            saveVault();
+            updateHUD();
+            renderQuests();
+            haptic("success");
+            showToast(`🎯 Задание выполнено! +${q.reward} COIN в Накопительный сейф`);
+          });
+        }
+
+        row.appendChild(info);
+        row.appendChild(btn);
+        questsListEl.appendChild(row);
+      });
+    }
+
+    function updateBuyLifeButton() {
+      const canReviveAfterZero = !isRunning && !isBreakingDown && pendingReviveSnapshot && safeVault >= LIFE_COST;
+      const canBuyOnPause = isRunning && !isBreakingDown && isPaused && safeVault >= LIFE_COST;
+
+      if (canReviveAfterZero) {
+        buyLifeBtn.classList.remove("hidden");
+        buyLifeBtn.textContent = `❤ Купить жизнь за ${LIFE_COST} COIN и спасти забег`;
+      } else if (canBuyOnPause) {
+        buyLifeBtn.classList.remove("hidden");
+        buyLifeBtn.textContent = `❤ Купить +1 жизнь за ${LIFE_COST} COIN (сейчас ${lives})`;
+      } else {
+        buyLifeBtn.classList.add("hidden");
+      }
+    }
+
+    function updateHUD() {
+      const totalRun = getTotalRunCoins();
+      const level = getSpeedLevel();
+      const league = getLeagueInfo(level);
+
+      leagueBadgeEl.textContent = `Тяга: ${league.name}`;
+      leagueBadgeEl.className = `league-badge ${league.cls}`;
+
+      arenaWrapper.classList.remove("league-1", "league-2", "league-3");
+      if (league.arenaCls) arenaWrapper.classList.add(league.arenaCls);
+
+      runStreakPillEl.textContent = `🔥 Серия: ${runStreak}`;
+      dailyStreakPillEl.textContent = `📅 ${dailyData.streak} дн.`;
+
+      if (vaultUnlockedInRun) {
+        sessionCoinsEl.textContent = totalRun;
+        vaultStatusEl.textContent = "🔐 Сейф открыт!";
+        vaultStatusEl.classList.add("locked-in");
+      } else {
+        sessionCoinsEl.textContent = sessionCoins;
+        const left = Math.max(0, VAULT_UNLOCK_COINS - sessionCoins);
+        vaultStatusEl.textContent = `До сейфа: ${left} 🪙`;
+        vaultStatusEl.classList.remove("locked-in");
+      }
+
+      speedTierEl.textContent = `Ур. ${level}`;
+      speedMultEl.textContent = `x${smoothSpeedMult.toFixed(2)}`;
+      streakBonusHudEl.textContent = `+${streakBonusEarned}`;
+
+      const bagFillPct = Math.min(100, Math.round((totalRun / 60) * 100));
+      bagChipEl.textContent = `🎒 Мешок: ${totalRun} 🪙 (${bagFillPct}%)`;
+
+      safeVaultEl.textContent = safeVault;
+      bestScoreEl.textContent = bestScore;
+      renderHeartsVisual(isRunning ? lives : (pendingReviveSnapshot ? 0 : START_LIVES));
+
+      const pct = Math.min(100, Math.floor((safeVault / WITHDRAW_MIN) * 100));
+      progressFillEl.style.width = `${pct}%`;
+      progressPctEl.textContent = `${pct}%`;
+
+      if (safeVault >= WITHDRAW_MIN) {
+        withdrawNowBtn.classList.add("ready");
+        withdrawNowBtn.textContent = `💰 Вывести (${safeVault})`;
+      } else {
+        withdrawNowBtn.classList.remove("ready");
+        withdrawNowBtn.textContent = `💰 Вывести (100+)`;
+      }
+
+      updateBuyLifeButton();
+    }
+
+    function addCoinsToRun(amount) {
+      const prevLevel = getSpeedLevel();
+
+      if (vaultUnlockedInRun) {
+        sessionVaulted += amount;
+        safeVault += amount;
+        dailyData.qSafe50 += amount;
+        saveVault();
+      } else {
+        sessionCoins += amount;
+        if (sessionCoins >= VAULT_UNLOCK_COINS) {
+          vaultUnlockedInRun = true;
+          sessionVaulted = sessionCoins;
+          safeVault += sessionVaulted;
+          dailyData.qSafe50 += sessionVaulted;
+          sessionCoins = 0;
+          saveVault();
+          haptic("success");
+          showToast(`🔐 Сейф открыт! +${sessionVaulted} COIN закреплено в балансе!`);
+        }
+      }
+
+      const totalRun = getTotalRunCoins();
+      if (totalRun > bestScore) {
+        bestScore = totalRun;
+        localStorage.setItem("cv_best", String(bestScore));
+      }
+
+      if (totalRun > dailyData.qRun30) dailyData.qRun30 = totalRun;
+      saveDaily();
+      renderQuests();
+
+      const newLevel = getSpeedLevel();
+      if (newLevel > prevLevel) {
+        const gainedLevels = newLevel - prevLevel;
+        runStreak += gainedLevels;
+        const streakReward = runStreak * 2;
+        streakBonusEarned += streakReward;
+
+        if (vaultUnlockedInRun) {
+          sessionVaulted += streakReward;
+          safeVault += streakReward;
+          dailyData.qSafe50 += streakReward;
+          saveVault();
+        }
+        showToast(`⚡ Ускорение x${getTargetSpeedMultiplier().toFixed(2)}! Серия ${runStreak} (+${streakReward} COIN)`);
+      }
+    }
+
+    function spawnSparkles(x, y, color, count = 8) {
+      for (let i = 0; i < count; i++) {
+        const angle = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+        const spd = 45 + Math.random() * 75;
+        particles.push({
+          x,
+          y,
+          vx: Math.cos(angle) * spd,
+          vy: Math.sin(angle) * spd,
+          life: 0.45,
+          maxLife: 0.45,
+          color,
+          size: 2.2 + Math.random() * 2.2
+        });
+      }
+    }
+
+    function spawnWave() {
+      const rockLane = Math.floor(Math.random() * LANES);
+      const secondRockLane = Math.random() < (0.35 + Math.min(0.35, getSpeedLevel() * 0.05))
+        ? (rockLane + 1 + Math.floor(Math.random() * (LANES - 1))) % LANES
+        : -1;
+
+      const coinLanes = [];
+      for (let l = 0; l < LANES; l++) {
+        if (l !== rockLane && l !== secondRockLane) {
+          coinLanes.push(l);
+        }
+      }
+
+      items.push({
+        type: "rock",
+        lane: rockLane,
+        x: getLaneCenter(rockLane),
+        y: -26,
+        radius: 17,
+        rot: Math.random() * Math.PI * 2,
+        rotSpd: (Math.random() - 0.5) * 2.5
+      });
+
+      if (secondRockLane !== -1) {
+        items.push({
+          type: "rock",
+          lane: secondRockLane,
+          x: getLaneCenter(secondRockLane),
+          y: -38,
+          radius: 16,
+          rot: Math.random() * Math.PI * 2,
+          rotSpd: (Math.random() - 0.5) * 2.5
+        });
+      }
+
+      if (coinLanes.length > 0) {
+        const chosenCoinLane = coinLanes[Math.floor(Math.random() * coinLanes.length)];
+        const count = Math.random() < 0.4 ? 2 : 1;
+        for (let i = 0; i < count; i++) {
+          items.push({
+            type: "coin",
+            lane: chosenCoinLane,
+            x: getLaneCenter(chosenCoinLane),
+            y: -24 - i * 36,
+            radius: 12,
+            phase: Math.random() * Math.PI * 2
+          });
+        }
+      }
+    }
+
+    function spawnRareHeartArtifact() {
+      const lane = Math.floor(Math.random() * LANES);
+      items.push({
+        type: "heart",
+        lane,
+        x: getLaneCenter(lane),
+        y: -32,
+        radius: 15,
+        phase: 0
+      });
+      showToast("✨ Появился редкий артефакт ❤️!");
+    }
+
+    function triggerVacuumBreakdown() {
+      isBreakingDown = true;
+      breakdownTimer = BREAKDOWN_DURATION_MS;
+      shakeTimer = 0;
+      statusChipEl.textContent = "💥 Пылесос сломан!";
+      statusChipEl.classList.add("visible");
+
+      const cx = heroX;
+      const cy = HERO_Y;
+      const totalRun = getTotalRunCoins();
+
+      // Искры короткого замыкания
+      spawnSparkles(cx, cy, "#fb7185", 18);
+      spawnSparkles(cx, cy - 10, "#fbbf24", 16);
+      spawnSparkles(cx, cy, "#38bdf8", 12);
+
+      // Разлетающиеся детали корпуса пылесоса
+      breakdownParts = [
+        { kind: "nozzle", x: cx, y: cy - 22, vx: -25, vy: -190, rot: 0, vrot: -6.5 },
+        { kind: "shellL", x: cx - 8, y: cy, vx: -135, vy: -155, rot: 0, vrot: -5.2 },
+        { kind: "shellR", x: cx + 8, y: cy, vx: 135, vy: -165, rot: 0, vrot: 5.6 },
+        { kind: "wheel", x: cx - 20, y: cy + 2, vx: -175, vy: -110, rot: 0, vrot: -9.0 },
+        { kind: "wheel", x: cx + 20, y: cy + 2, vx: 180, vy: -120, rot: 0, vrot: 9.5 },
+        { kind: "bag", x: cx, y: cy + 20, vx: (Math.random() - 0.5) * 70, vy: -95, rot: 0, vrot: 3.8 }
+      ];
+
+      // Высыпающиеся из разорванного мешка монеты (минимум 14 монет для зрелищности, больше при полном мешке)
+      const visualCoinCount = Math.min(34, Math.max(14, totalRun + 8));
+      spilledCoins = [];
+      for (let i = 0; i < visualCoinCount; i++) {
+        const angle = -Math.PI / 2 + (Math.random() - 0.5) * 2.1;
+        const speed = 130 + Math.random() * 210;
+        spilledCoins.push({
+          x: cx + (Math.random() - 0.5) * 14,
+          y: cy + 8,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 40,
+          rot: Math.random() * Math.PI * 2,
+          vrot: (Math.random() - 0.5) * 12,
+          radius: 7 + Math.random() * 3.5,
+          bounces: 0
+        });
+      }
+
+      // Клубы дыма от перегоревшего мотора
+      smokePuffs = [];
+      for (let i = 0; i < 12; i++) {
+        smokePuffs.push({
+          x: cx + (Math.random() - 0.5) * 22,
+          y: cy + (Math.random() - 0.5) * 14,
+          vx: (Math.random() - 0.5) * 45,
+          vy: -35 - Math.random() * 55,
+          r: 8 + Math.random() * 10,
+          alpha: 0.75
+        });
+      }
+    }
+
+    function buyExtraLife() {
+      if (safeVault < LIFE_COST) {
+        showToast(`В сейфе нужно минимум ${LIFE_COST} COIN`);
+        haptic("warning");
+        return;
+      }
+
+      if (!isRunning && !isBreakingDown && pendingReviveSnapshot) {
+        const snap = pendingReviveSnapshot;
+        pendingReviveSnapshot = null;
+
+        safeVault -= LIFE_COST;
+        saveVault();
+
+        currentLane = snap.currentLane;
+        heroX = getLaneCenter(currentLane);
+        sessionCoins = snap.sessionCoins;
+        sessionVaulted = snap.sessionVaulted;
+        runStreak = snap.runStreak;
+        streakBonusEarned = snap.streakBonusEarned;
+        vaultUnlockedInRun = snap.vaultUnlockedInRun;
+        smoothSpeedMult = snap.smoothSpeedMult;
+
+        lives = 1;
+        shakeTimer = SHAKE_INVULN_MS;
+        isBreakingDown = false;
+        breakdownParts = [];
+        spilledCoins = [];
+        smokePuffs = [];
+        items = [];
+        suckedItems = [];
+        isRunning = true;
+        isPaused = false;
+
+        buyLifeBtn.classList.add("hidden");
+        startOverlay.classList.add("hidden");
+        arenaWrapper.classList.add("playing");
+        updateHUD();
+        haptic("success");
+        showToast(`❤ Пылесос починен (-${LIFE_COST} COIN)! 3 сек защиты.`);
+
+        lastTime = performance.now();
+        cancelAnimationFrame(animFrameId);
+        animFrameId = requestAnimationFrame(gameLoop);
+        return;
+      }
+
+      if (isRunning && !isBreakingDown && isPaused) {
+        safeVault -= LIFE_COST;
+        saveVault();
+        lives += 1;
+        updateHUD();
+        haptic("success");
+        showToast(`❤ +1 жизнь добавлена (-${LIFE_COST} COIN)! Всего жизней: ${lives}`);
+      }
+    }
+
+    function setPauseState(paused) {
+      if (!isRunning || isBreakingDown) return;
+      isPaused = paused;
+      if (isPaused) {
+        cancelAnimationFrame(animFrameId);
+        pauseControls.classList.add("open");
+        pauseWithdrawBtn.classList.add("active-pause");
+        arenaWrapper.classList.remove("playing");
+        startOverlay.classList.remove("hidden");
+
+        const totalRun = getTotalRunCoins();
+        overlayTitle.textContent = "ПАУЗА";
+        overlayDesc.innerHTML =
+          `В мешке пылесоса: <span class="hl-gold">${totalRun} COIN</span> • Жизней: <span class="hl-red">${lives} ❤️</span>.<br/>` +
+          (vaultUnlockedInRun
+            ? `Монеты закреплены в <span class="hl-green">Сейфе (${safeVault} COIN)</span>.`
+            : `Соберите ещё <span class="hl-red">${VAULT_UNLOCK_COINS - sessionCoins} 🪙</span> для открытия Сейфа.`);
+        startBtn.textContent = "▶ ПРОДОЛЖИТЬ";
+        updateHUD();
+      } else {
+        pauseControls.classList.remove("open");
+        pauseWithdrawBtn.classList.remove("active-pause");
+        startOverlay.classList.add("hidden");
+        arenaWrapper.classList.add("playing");
+        lastTime = performance.now();
+        animFrameId = requestAnimationFrame(gameLoop);
+      }
+    }
+
+    function startGame() {
+      if (isRunning && isPaused && !isBreakingDown) {
+        setPauseState(false);
+        return;
+      }
+
+      if (pendingReviveSnapshot) {
+        pendingReviveSnapshot = null;
+      }
+
+      if (sessionCoins > 0 && !vaultUnlockedInRun) {
+        showToast("Незакреплённый мешок (< 10 🪙) очищен при новом старте!");
+      }
+
+      currentLane = 1;
+      heroX = getLaneCenter(currentLane);
+      smoothSpeedMult = 1.0;
+
+      sessionCoins = 0;
+      sessionVaulted = 0;
+      runStreak = 0;
+      streakBonusEarned = 0;
+      vaultUnlockedInRun = false;
+
+      lives = START_LIVES;
+      shakeTimer = 0;
+      isBreakingDown = false;
+      breakdownTimer = 0;
+      breakdownParts = [];
+      spilledCoins = [];
+      smokePuffs = [];
+
+      items = [];
+      suckedItems = [];
+      particles = [];
+      spawnCooldown = 0.25;
+      heartCooldown = 28 + Math.random() * 14; // Редкое появление сердечка (28–42 сек)
+      pendingReviveSnapshot = null;
+      isRunning = true;
+      isPaused = false;
+
+      statusChipEl.classList.remove("visible");
+      pauseControls.classList.remove("open");
+      pauseWithdrawBtn.classList.remove("active-pause");
+
+      updateHUD();
+      arenaWrapper.classList.add("playing");
+      startOverlay.classList.add("hidden");
+      haptic("medium");
+
+      lastTime = performance.now();
+      cancelAnimationFrame(animFrameId);
+      animFrameId = requestAnimationFrame(gameLoop);
+    }
+
+    function finishRun(reason = "rock", allowRevive = false) {
+      isRunning = false;
+      isPaused = false;
+      isBreakingDown = false;
+      shakeTimer = 0;
+      statusChipEl.classList.remove("visible");
+      cancelAnimationFrame(animFrameId);
+      pauseControls.classList.remove("open");
+      pauseWithdrawBtn.classList.remove("active-pause");
+
+      const totalRun = getTotalRunCoins();
+      const lostUnvaulted = !vaultUnlockedInRun ? sessionCoins : 0;
+
+      if (allowRevive && safeVault >= LIFE_COST) {
+        pendingReviveSnapshot = {
+          currentLane,
+          sessionCoins,
+          sessionVaulted,
+          runStreak,
+          streakBonusEarned,
+          vaultUnlockedInRun,
+          smoothSpeedMult
+        };
+      } else {
+        pendingReviveSnapshot = null;
+      }
+
+      sessionCoins = 0;
+      sessionVaulted = 0;
+      lives = START_LIVES;
+      updateHUD();
+
+      arenaWrapper.classList.remove("playing");
+      startOverlay.classList.remove("hidden");
+
+      if (reason === "withdraw") {
+        const paidOut = safeVault;
+        safeVault = 0;
+        saveVault();
+        pendingReviveSnapshot = null;
+        updateHUD();
+        overlayTitle.textContent = "ЗАЯВКА НА ВЫВОД";
+        overlayDesc.innerHTML =
+          `Из Накопительного сейфа оформлено к выводу: <span class="hl-gold">${paidOut} COIN</span>!<br/>` +
+          `Можете сразу запустить новый заезд с <span class="hl-red">3 жизнями (❤️❤️❤️)</span>.`;
+        startBtn.textContent = "▶ ИГРАТЬ СНОВА";
+        haptic("success");
+      } else {
+        const reviveHint = pendingReviveSnapshot
+          ? `<br/><span class="hl-gold">Можно починить пылесос за ${LIFE_COST} COIN и продолжить заезд!</span>`
+          : "";
+        overlayTitle.textContent = "ПЫЛЕСОС СЛОМАЛСЯ";
+        overlayDesc.innerHTML =
+          `Собрано за заезд: <span class="hl-gold">${totalRun} COIN</span> (уровень тяги: <span class="hl-cyan">${getSpeedLevel()}</span>).<br/>` +
+          (vaultUnlockedInRun
+            ? `Монеты в <span class="hl-green">Сейфе (${safeVault} COIN)</span> уцелели!`
+            : `Из мешка высыпалось и сгорело <span class="hl-red">${lostUnvaulted} 🪙</span> (до Сейфа не хватило ${VAULT_UNLOCK_COINS - lostUnvaulted} 🪙).`) +
+          reviveHint;
+        startBtn.textContent = "▶ ЗАПУСТИТЬ СНОВА";
+        haptic("error");
+      }
+    }
+
+    function onRockHit(rockItem) {
+      lives -= 1;
+      spawnSparkles(rockItem.x, rockItem.y, "#fb7185", 14);
+      updateHUD();
+      haptic("error");
+
+      if (lives <= 0) {
+        triggerVacuumBreakdown();
+        return;
+      }
+
+      shakeTimer = SHAKE_INVULN_MS;
+      showToast(`💥 Камень! Тряска 3 сек: защита включена, но сбор монет отключён. Жизней: ${lives}`);
+    }
+
+    function moveHero(deltaLane) {
+      if (!isRunning || isPaused || isBreakingDown) return;
+      const next = Math.max(0, Math.min(LANES - 1, currentLane + deltaLane));
+      if (next !== currentLane) {
+        currentLane = next;
+        haptic("light");
+      }
+    }
+
+    function setHeroLaneDirect(laneIdx) {
+      if (!isRunning || isPaused || isBreakingDown) return;
+      const clamped = Math.max(0, Math.min(LANES - 1, laneIdx));
+      if (clamped !== currentLane) {
+        currentLane = clamped;
+        haptic("light");
+      }
+    }
+
+    function updateBreakdown(dt) {
+      breakdownTimer -= dt * 1000;
+      const gravity = 520;
+      const floorY = LOGICAL_H - 18;
+
+      // Разлёт деталей пылесоса
+      breakdownParts.forEach(part => {
+        part.vy += gravity * dt;
+        part.x += part.vx * dt;
+        part.y += part.vy * dt;
+        part.rot += part.vrot * dt;
+        if (part.y > floorY) {
+          part.y = floorY;
+          part.vy *= -0.35;
+          part.vx *= 0.72;
+          part.vrot *= 0.6;
+        }
+      });
+
+      // Фонтан высыпающихся монет с отскоками от пола
+      spilledCoins.forEach(c => {
+        c.vy += gravity * dt;
+        c.x += c.vx * dt;
+        c.y += c.vy * dt;
+        c.rot += c.vrot * dt;
+
+        if (c.x < 16) {
+          c.x = 16;
+          c.vx *= -0.6;
+        } else if (c.x > LOGICAL_W - 16) {
+          c.x = LOGICAL_W - 16;
+          c.vx *= -0.6;
+        }
+
+        if (c.y > floorY) {
+          c.y = floorY;
+          if (c.bounces < 3) {
+            c.vy = -Math.abs(c.vy) * 0.52;
+            c.vx *= 0.78;
+            c.bounces += 1;
+          } else {
+            c.vy = 0;
+            c.vx *= 0.85;
+          }
+        }
+      });
+
+      // Поднимающийся дым
+      if (Math.random() < 0.45) {
+        smokePuffs.push({
+          x: heroX + (Math.random() - 0.5) * 18,
+          y: HERO_Y,
+          vx: (Math.random() - 0.5) * 35,
+          vy: -40 - Math.random() * 45,
+          r: 7 + Math.random() * 8,
+          alpha: 0.65
+        });
+      }
+
+      for (let i = smokePuffs.length - 1; i >= 0; i--) {
+        const s = smokePuffs[i];
+        s.x += s.vx * dt;
+        s.y += s.vy * dt;
+        s.r += 14 * dt;
+        s.alpha -= 0.55 * dt;
+        if (s.alpha <= 0) smokePuffs.splice(i, 1);
+      }
+
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.life -= dt;
+        if (p.life <= 0) particles.splice(i, 1);
+      }
+
+      if (breakdownTimer <= 0) {
+        finishRun("rock", true);
+      }
+    }
+
+    function update(dt, now) {
+      if (isBreakingDown) {
+        updateBreakdown(dt);
+        return;
+      }
+
+      const targetMult = getTargetSpeedMultiplier();
+      smoothSpeedMult += (targetMult - smoothSpeedMult) * Math.min(1, dt * 2.4);
+
+      const baseFallSpeed = 165 * smoothSpeedMult;
+      roadOffset = (roadOffset + baseFallSpeed * dt) % 44;
+
+      const targetX = getLaneCenter(currentLane);
+      heroX += (targetX - heroX) * Math.min(1, dt * 18);
+
+      if (shakeTimer > 0) {
+        shakeTimer = Math.max(0, shakeTimer - dt * 1000);
+        const secLeft = (shakeTimer / 1000).toFixed(1);
+        statusChipEl.textContent = `💥 Тряска ${secLeft}с • Без сбора монет`;
+        statusChipEl.classList.add("visible");
+      } else {
+        statusChipEl.classList.remove("visible");
+      }
+
+      spawnCooldown -= dt;
+      if (spawnCooldown <= 0) {
+        spawnWave();
+        spawnCooldown = Math.max(0.55, 1.15 / smoothSpeedMult);
+      }
+
+      // Очень редкое появление сердечка (раз в 35–55 секунд после первого спавна)
+      heartCooldown -= dt;
+      if (heartCooldown <= 0) {
+        spawnRareHeartArtifact();
+        heartCooldown = 35 + Math.random() * 20;
+      }
+
+      const isShaking = shakeTimer > 0;
+      const nozzleX = heroX;
+      const nozzleY = HERO_Y - 26;
+      const suctionRadius = 74;
+
+      for (let i = items.length - 1; i >= 0; i--) {
+        const it = items[i];
+        it.y += baseFallSpeed * dt;
+        if (it.type === "rock") {
+          it.rot += it.rotSpd * dt;
+        }
+
+        const dx = nozzleX - it.x;
+        const dy = nozzleY - it.y;
+        const dist = Math.hypot(dx, dy);
+
+        if (!isShaking && (it.type === "coin" || it.type === "heart")) {
+          if (dist < suctionRadius && it.y < HERO_Y + 12) {
+            suckedItems.push({
+              type: it.type,
+              startX: it.x,
+              startY: it.y,
+              x: it.x,
+              y: it.y,
+              progress: 0
+            });
+            items.splice(i, 1);
+            continue;
+          }
+        }
+
+        if (it.type === "rock") {
+          const hitDist = Math.hypot(heroX - it.x, HERO_Y - it.y);
+          if (hitDist < 32) {
+            items.splice(i, 1);
+            if (!isShaking) {
+              onRockHit(it);
+              if (!isRunning || isBreakingDown) return;
+            }
+            continue;
+          }
+        }
+
+        if (it.y > LOGICAL_H + 45) {
+          items.splice(i, 1);
+        }
+      }
+
+      for (let i = suckedItems.length - 1; i >= 0; i--) {
+        const s = suckedItems[i];
+        s.progress += dt * 5.8;
+        const t = Math.min(1, s.progress);
+        const ease = t * t;
+        const swirl = Math.sin(t * Math.PI) * 14 * (s.startX < nozzleX ? -1 : 1);
+        s.x = s.startX + (nozzleX - s.startX) * ease + swirl * (1 - t);
+        s.y = s.startY + (nozzleY - s.startY) * ease;
+
+        if (t >= 1) {
+          if (s.type === "coin") {
+            addCoinsToRun(1);
+            spawnSparkles(nozzleX, nozzleY, "#fbbf24", 7);
+            haptic("light");
+          } else if (s.type === "heart") {
+            lives += 1;
+            dailyData.qHearts += 1;
+            saveDaily();
+            renderQuests();
+            spawnSparkles(nozzleX, nozzleY, "#fb7185", 14);
+            haptic("success");
+            showToast(`❤️ Редкий артефакт собран! Жизней теперь: ${lives}`);
+          }
+          updateHUD();
+          suckedItems.splice(i, 1);
+        }
+      }
+
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.life -= dt;
+        if (p.life <= 0) particles.splice(i, 1);
+      }
+
+      updateHUD();
+    }
+
+    function drawBreakdownScene() {
+      // Дым от перегоревшего мотора
+      smokePuffs.forEach(s => {
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, s.alpha);
+        ctx.fillStyle = "#64748b";
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      });
+
+      // Разлетающиеся детали пылесоса
+      breakdownParts.forEach(part => {
+        ctx.save();
+        ctx.translate(part.x, part.y);
+        ctx.rotate(part.rot);
+
+        if (part.kind === "nozzle") {
+          ctx.fillStyle = "#e2e8f0";
+          ctx.beginPath();
+          ctx.roundRect(-15, -4, 30, 8, 3);
+          ctx.fill();
+        } else if (part.kind === "shellL" || part.kind === "shellR") {
+          ctx.fillStyle = "#be123c";
+          ctx.strokeStyle = "#fda4af";
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.roundRect(-10, -13, 20, 26, 7);
+          ctx.fill();
+          ctx.stroke();
+        } else if (part.kind === "wheel") {
+          ctx.fillStyle = "#0f172a";
+          ctx.strokeStyle = "#94a3b8";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(0, 0, 7, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        } else if (part.kind === "bag") {
+          // Разорванный мешок
+          ctx.fillStyle = "#92400e";
+          ctx.strokeStyle = "#fbbf24";
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 14, 10, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+        ctx.restore();
+      });
+
+      // Высыпающиеся и подпрыгивающие золотые монеты
+      spilledCoins.forEach(c => {
+        ctx.save();
+        ctx.translate(c.x, c.y);
+        ctx.rotate(c.rot);
+        ctx.fillStyle = "#f5b82e";
+        ctx.shadowColor = "rgba(245, 184, 46, 0.55)";
+        ctx.shadowBlur = 8;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, c.radius, c.radius * 0.78, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#fef08a";
+        ctx.lineWidth = 1.3;
+        ctx.stroke();
+        ctx.restore();
+      });
+    }
+
+    function drawVacuum(now) {
+      const isShaking = shakeTimer > 0;
+      const shakeOffsetX = isShaking ? Math.sin(now * 0.085) * 6.5 : 0;
+      const shakeOffsetY = isShaking ? Math.cos(now * 0.11) * 2.5 : 0;
+
+      if (isShaking && Math.floor(now / 85) % 2 === 0) {
+        ctx.globalAlpha = 0.45;
+      }
+
+      const cx = heroX + shakeOffsetX;
+      const cy = HERO_Y + shakeOffsetY;
+      const totalRun = getTotalRunCoins();
+
+      if (!isShaking) {
+        const grad = ctx.createLinearGradient(cx, cy - 22, cx, cy - 86);
+        grad.addColorStop(0, "rgba(56, 189, 248, 0.24)");
+        grad.addColorStop(1, "rgba(56, 189, 248, 0)");
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.moveTo(cx - 14, cy - 24);
+        ctx.lineTo(cx - 38, cy - 84);
+        ctx.lineTo(cx + 38, cy - 84);
+        ctx.lineTo(cx + 14, cy - 24);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.strokeStyle = "rgba(125, 211, 252, 0.35)";
+        ctx.lineWidth = 1.5;
+        for (let k = -1; k <= 1; k++) {
+          const wave = ((now * 0.09 + (k + 1) * 18) % 48);
+          const wy = cy - 78 + wave;
+          const spread = 1 - wave / 54;
+          ctx.beginPath();
+          ctx.moveTo(cx + k * (10 + spread * 14), wy);
+          ctx.lineTo(cx + k * (7 + spread * 10), wy + 10);
+          ctx.stroke();
+        }
+      }
+
+      const growth = Math.min(18, totalRun * 0.32);
+      const bagW = 24 + growth * 1.15;
+      const bagH = 22 + growth * 0.95;
+      const bagY = cy + 20 + growth * 0.25;
+
+      ctx.save();
+      ctx.fillStyle = totalRun >= 10 ? "#d97706" : "#64748b";
+      ctx.strokeStyle = totalRun >= 10 ? "#fbbf24" : "#94a3b8";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(cx, bagY, bagW / 2, bagH / 2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      if (totalRun > 0) {
+        ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
+        ctx.font = `bold ${Math.min(13, 9 + Math.floor(growth * 0.22))}px sans-serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(totalRun >= 10 ? "🪙" : `${totalRun}`, cx, bagY + 0.5);
+      }
+      ctx.restore();
+
+      ctx.fillStyle = "#0f172a";
+      ctx.strokeStyle = "#475569";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(cx - 23, cy - 6, 5, 16, 2);
+      ctx.roundRect(cx + 18, cy - 6, 5, 16, 2);
+      ctx.fill();
+      ctx.stroke();
+
+      const bodyGrad = ctx.createLinearGradient(cx - 18, cy - 16, cx + 18, cy + 16);
+      bodyGrad.addColorStop(0, isShaking ? "#fb7185" : "#38bdf8");
+      bodyGrad.addColorStop(1, isShaking ? "#be123c" : "#0369a1");
+
+      ctx.fillStyle = bodyGrad;
+      ctx.beginPath();
+      ctx.roundRect(cx - 18, cy - 15, 36, 28, 12);
+      ctx.fill();
+
+      ctx.fillStyle = "rgba(255, 255, 255, 0.25)";
+      ctx.beginPath();
+      ctx.roundRect(cx - 12, cy - 10, 24, 6, 3);
+      ctx.fill();
+
+      ctx.fillStyle = isShaking ? "#fecdd3" : "#34d399";
+      ctx.beginPath();
+      ctx.arc(cx, cy + 3, 4.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "#e2e8f0";
+      ctx.beginPath();
+      ctx.roundRect(cx - 15, cy - 26, 30, 8, 3);
+      ctx.fill();
+
+      ctx.fillStyle = "#0f172a";
+      ctx.beginPath();
+      ctx.roundRect(cx - 12, cy - 25, 24, 3, 1.5);
+      ctx.fill();
+
+      ctx.globalAlpha = 1;
+    }
+
+    function draw(now) {
+      ctx.fillStyle = "#0e1422";
+      ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+
+      for (let i = 0; i < LANES; i++) {
+        const lx = SIDE_PAD + i * LANE_W;
+        ctx.fillStyle = i % 2 === 0 ? "rgba(255, 255, 255, 0.018)" : "rgba(255, 255, 255, 0.008)";
+        ctx.fillRect(lx, 0, LANE_W, LOGICAL_H);
+
+        if (i > 0) {
+          ctx.strokeStyle = "rgba(255, 255, 255, 0.06)";
+          ctx.lineWidth = 1;
+          ctx.setLineDash([12, 16]);
+          ctx.lineDashOffset = -roadOffset;
+          ctx.beginPath();
+          ctx.moveTo(lx, 0);
+          ctx.lineTo(lx, LOGICAL_H);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+      }
+
+      items.forEach(it => {
+        if (it.type === "coin") {
+          const pulse = 1 + Math.sin(now * 0.008 + it.phase) * 0.07;
+          ctx.save();
+          ctx.fillStyle = "#f5b82e";
+          ctx.shadowColor = "rgba(245, 184, 46, 0.55)";
+          ctx.shadowBlur = 10;
+          ctx.beginPath();
+          ctx.arc(it.x, it.y, it.radius * pulse, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.strokeStyle = "#fde68a";
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.arc(it.x, it.y, it.radius * 0.65 * pulse, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        } else if (it.type === "rock") {
+          ctx.save();
+          ctx.translate(it.x, it.y);
+          ctx.rotate(it.rot);
+          ctx.fillStyle = "#475569";
+          ctx.strokeStyle = "#94a3b8";
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          const pts = 7;
+          for (let p = 0; p < pts; p++) {
+            const ang = (Math.PI * 2 * p) / pts;
+            const r = it.radius * (p % 2 === 0 ? 1.02 : 0.84);
+            const px = Math.cos(ang) * r;
+            const py = Math.sin(ang) * r;
+            if (p === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          }
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.strokeStyle = "#1e293b";
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(-4, -5);
+          ctx.lineTo(2, 1);
+          ctx.lineTo(-2, 6);
+          ctx.stroke();
+          ctx.restore();
+        } else if (it.type === "heart") {
+          // Редкий артефакт с пульсирующим сияющим кольцом
+          const beat = 1 + Math.sin(now * 0.011) * 0.12;
+          ctx.save();
+          ctx.translate(it.x, it.y);
+          ctx.strokeStyle = "rgba(251, 113, 133, 0.55)";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(0, 0, 19 * beat, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.scale(beat, beat);
+          ctx.shadowColor = "rgba(244, 63, 94, 0.85)";
+          ctx.shadowBlur = 14;
+          ctx.font = "22px sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText("❤️", 0, 1);
+          ctx.restore();
+        }
+      });
+
+      suckedItems.forEach(s => {
+        const scale = Math.max(0.25, 1 - s.progress * 0.72);
+        ctx.save();
+        ctx.translate(s.x, s.y);
+        ctx.scale(scale, scale);
+        if (s.type === "coin") {
+          ctx.fillStyle = "#fbbf24";
+          ctx.beginPath();
+          ctx.arc(0, 0, 12, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.font = "22px sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText("❤️", 0, 1);
+        }
+        ctx.restore();
+      });
+
+      if (isBreakingDown) {
+        drawBreakdownScene();
+      } else {
+        drawVacuum(now);
+      }
+
+      particles.forEach(p => {
+        ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.globalAlpha = 1;
+    }
+
+    function gameLoop(now) {
+      if (!isRunning || isPaused) return;
+      const dt = Math.min((now - lastTime) / 1000, 0.05);
+      lastTime = now;
+
+      update(dt, now);
+      if (isRunning && !isPaused) {
+        draw(now);
+        animFrameId = requestAnimationFrame(gameLoop);
+      }
+    }
+
+    leftBtn.addEventListener("pointerdown", e => {
+      e.preventDefault();
+      leftBtn.classList.add("pressed");
+      moveHero(-1);
+    });
+    ["pointerup", "pointerleave", "pointercancel"].forEach(ev => {
+      leftBtn.addEventListener(ev, () => leftBtn.classList.remove("pressed"));
+    });
+
+    rightBtn.addEventListener("pointerdown", e => {
+      e.preventDefault();
+      rightBtn.classList.add("pressed");
+      moveHero(1);
+    });
+    ["pointerup", "pointerleave", "pointercancel"].forEach(ev => {
+      rightBtn.addEventListener(ev, () => rightBtn.classList.remove("pressed"));
+    });
+
+    let pointerStartX = null;
+    arenaWrapper.addEventListener("pointerdown", e => {
+      if (!isRunning || isPaused || isBreakingDown) return;
+      pointerStartX = e.clientX;
+      const rect = canvas.getBoundingClientRect();
+      const relX = ((e.clientX - rect.left) / rect.width) * LOGICAL_W;
+      const clickedLane = Math.floor((relX - SIDE_PAD) / LANE_W);
+      setHeroLaneDirect(clickedLane);
+    });
+
+    arenaWrapper.addEventListener("pointermove", e => {
+      if (!isRunning || isPaused || isBreakingDown || pointerStartX === null) return;
+      const diff = e.clientX - pointerStartX;
+      if (Math.abs(diff) > 28) {
+        moveHero(diff > 0 ? 1 : -1);
+        pointerStartX = e.clientX;
+      }
+    });
+
+    ["pointerup", "pointercancel", "pointerleave"].forEach(ev => {
+      arenaWrapper.addEventListener(ev, () => {
+        pointerStartX = null;
+      });
+    });
+
+    window.addEventListener("keydown", e => {
+      if (e.code === "ArrowLeft" || e.code === "KeyA") {
+        e.preventDefault();
+        moveHero(-1);
+      } else if (e.code === "ArrowRight" || e.code === "KeyD") {
+        e.preventDefault();
+        moveHero(1);
+      } else if (e.code === "Space" || e.code === "Escape") {
+        if (isRunning && !isBreakingDown) {
+          e.preventDefault();
+          setPauseState(!isPaused);
+        }
+      }
+    });
+
+    startBtn.addEventListener("click", startGame);
+    buyLifeBtn.addEventListener("click", buyExtraLife);
+
+    pauseWithdrawBtn.addEventListener("click", () => {
+      if (isBreakingDown) return;
+      if (isRunning) {
+        setPauseState(!isPaused);
+        haptic("light");
+      } else {
+        if (safeVault >= WITHDRAW_MIN) {
+          finishRun("withdraw", false);
+        } else {
+          showToast(`В Сейфе нужно от 100 COIN для вывода (сейчас ${safeVault})`);
+          haptic("warning");
+        }
+      }
+    });
+
+    resumeBtn.addEventListener("click", () => {
+      setPauseState(false);
+      haptic("light");
+    });
+
+    withdrawNowBtn.addEventListener("click", () => {
+      if (safeVault < WITHDRAW_MIN) {
+        showToast(`В Сейфе нужно от 100 COIN (сейчас: ${safeVault})`);
+        haptic("warning");
+        return;
+      }
+      finishRun("withdraw", false);
+    });
+
+    renderQuests();
+    updateHUD();
+  </script>
+</body>
+</html>

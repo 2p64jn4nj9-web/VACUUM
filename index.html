@@ -55,25 +55,52 @@
       gap: 8px;
     }
 
-    /* Верхняя полоса лиги и серий */
+    /* Верхняя полоса лиги, серий и выхода в хаб */
     .league-bar {
       background: var(--bg-card);
       border: 1px solid var(--border-subtle);
       border-radius: 12px;
-      padding: 7px 11px;
+      padding: 6px 9px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
+      gap: 6px;
       font-size: 11.5px;
+    }
+
+    .league-left {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .btn-hub-mini {
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      color: #bae6fd;
+      border-radius: 8px;
+      padding: 4px 8px;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .btn-hub-mini:active {
+      transform: scale(0.96);
     }
 
     .league-badge {
       display: inline-flex;
       align-items: center;
-      gap: 5px;
+      gap: 4px;
       font-weight: 800;
       color: var(--green);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     .league-badge.tier-1 { color: var(--cyan); }
@@ -83,15 +110,16 @@
     .streak-pills {
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 5px;
+      flex-shrink: 0;
     }
 
     .pill {
       background: rgba(255, 255, 255, 0.06);
       border: 1px solid var(--border-subtle);
       border-radius: 8px;
-      padding: 3px 7px;
-      font-size: 11px;
+      padding: 3px 6px;
+      font-size: 10.5px;
       font-weight: 700;
       color: var(--text-main);
       white-space: nowrap;
@@ -407,6 +435,24 @@
 
     .btn-life-buy.hidden { display: none; }
 
+    .btn-back-hub-overlay {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid rgba(56, 189, 248, 0.38);
+      background: rgba(56, 189, 248, 0.12);
+      color: #bae6fd;
+      font-size: 12.5px;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .btn-back-hub-overlay:active { transform: scale(0.98); }
+
     /* Панель Пауза / Вывести */
     .btn-pause-withdraw {
       width: 100%;
@@ -431,23 +477,24 @@
 
     .pause-controls {
       display: none;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 7px;
     }
 
     .pause-controls.open { display: grid; }
 
     .btn-sub-action {
-      padding: 10px 10px;
+      padding: 10px 6px;
       border-radius: 12px;
       border: 1px solid var(--border-subtle);
-      font-size: 12.5px;
+      font-size: 11.5px;
       font-weight: 800;
       cursor: pointer;
       display: flex;
       align-items: center;
       justify-content: center;
-      gap: 5px;
+      gap: 4px;
+      white-space: nowrap;
     }
 
     .btn-resume {
@@ -465,6 +512,12 @@
       background: linear-gradient(180deg, rgba(245, 184, 46, 0.25), rgba(245, 184, 46, 0.1));
       border-color: var(--gold);
       color: #ffe08a;
+    }
+
+    .btn-hub-pause {
+      background: rgba(56, 189, 248, 0.14);
+      border-color: rgba(56, 189, 248, 0.38);
+      color: #bae6fd;
     }
 
     /* Крупные кнопки Влево / Вправо */
@@ -609,9 +662,12 @@
 </head>
 <body>
   <div class="app">
-    <!-- Лига мощности и серии -->
+    <!-- Лига мощности, кнопка возврата в хаб и серии -->
     <div class="league-bar">
-      <div class="league-badge" id="leagueBadge">🌀 Тяга: Базовая</div>
+      <div class="league-left">
+        <button class="btn-hub-mini" id="topHubBtn" type="button">← В хаб</button>
+        <div class="league-badge" id="leagueBadge">🌀 Базовая</div>
+      </div>
       <div class="streak-pills">
         <div class="pill gold" id="runStreakPill">🔥 Серия: 0</div>
         <div class="pill" id="dailyStreakPill">📅 1 дн.</div>
@@ -675,6 +731,7 @@
         <div class="overlay-actions">
           <button class="btn-life-buy hidden" id="buyLifeBtn">❤ Купить жизнь за 25 COIN</button>
           <button class="btn-start" id="startBtn">▶ ЗАПУСТИТЬ ПЫЛЕСОС</button>
+          <button class="btn-back-hub-overlay" id="overlayHubBtn" type="button">← Выбрать другую игру (Хаб)</button>
         </div>
       </div>
     </div>
@@ -686,8 +743,9 @@
 
     <!-- Дополнительные кнопки при паузе -->
     <div class="pause-controls" id="pauseControls">
-      <button class="btn-sub-action btn-resume" id="resumeBtn">▶ Продолжить</button>
-      <button class="btn-sub-action btn-withdraw-now" id="withdrawNowBtn">💰 Вывести</button>
+      <button class="btn-sub-action btn-resume" id="resumeBtn">▶ Играть</button>
+      <button class="btn-sub-action btn-withdraw-now" id="withdrawNowBtn">💰 Вывод</button>
+      <button class="btn-sub-action btn-hub-pause" id="pauseHubBtn">← В хаб</button>
     </div>
 
     <!-- Управление Влево / Вправо -->
@@ -719,7 +777,16 @@
   <div class="toast" id="toast"></div>
 
   <script>
+    const HUB_URL = "https://2p64jn4nj9-web.github.io/telegram/";
     const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+
+    function goToHub() {
+      if (isRunning && !isPaused && !isBreakingDown) {
+        setPauseState(true);
+      }
+      window.location.href = HUB_URL;
+    }
+
     if (tg) {
       tg.ready();
       tg.expand();
@@ -731,6 +798,10 @@
       }
       if (tg.setHeaderColor) tg.setHeaderColor("#0b0f19");
       if (tg.setBackgroundColor) tg.setBackgroundColor("#0b0f19");
+      if (tg.BackButton) {
+        tg.BackButton.show();
+        tg.BackButton.onClick(goToHub);
+      }
     }
 
     function haptic(type = "light") {
@@ -758,6 +829,10 @@
     const withdrawNowBtn = document.getElementById("withdrawNowBtn");
     const leftBtn = document.getElementById("leftBtn");
     const rightBtn = document.getElementById("rightBtn");
+
+    document.getElementById("topHubBtn").addEventListener("click", goToHub);
+    document.getElementById("overlayHubBtn").addEventListener("click", goToHub);
+    document.getElementById("pauseHubBtn").addEventListener("click", goToHub);
 
     const leagueBadgeEl = document.getElementById("leagueBadge");
     const runStreakPillEl = document.getElementById("runStreakPill");
@@ -794,7 +869,7 @@
     const START_LIVES = 3;
     const VAULT_UNLOCK_COINS = 10;
     const SHAKE_INVULN_MS = 3000;
-    const BREAKDOWN_DURATION_MS = 1850; // Длительность красивой анимации поломки и рассыпания монет
+    const BREAKDOWN_DURATION_MS = 1850;
 
     let safeVault = Number(localStorage.getItem("cv_vault") || 0);
     let bestScore = Number(localStorage.getItem("cv_best") || 0);
@@ -829,7 +904,6 @@
       localStorage.setItem("cv_vault", String(safeVault));
     }
 
-    // Состояние игрового заезда
     let currentLane = 1;
     let heroX = getLaneCenter(1);
     let smoothSpeedMult = 1.0;
@@ -843,7 +917,6 @@
     let lives = START_LIVES;
     let shakeTimer = 0;
 
-    // Состояние анимации финальной поломки пылесоса
     let isBreakingDown = false;
     let breakdownTimer = 0;
     let breakdownParts = [];
@@ -854,7 +927,7 @@
     let suckedItems = [];
     let particles = [];
     let spawnCooldown = 0;
-    let heartCooldown = 32; // Редкий артефакт: первое появление через 28-42 сек
+    let heartCooldown = 32;
     let roadOffset = 0;
 
     let pendingReviveSnapshot = null;
@@ -888,9 +961,9 @@
     }
 
     function getLeagueInfo(level) {
-      if (level >= 5) return { name: "🔥 Турбо-циклон", cls: "tier-3", arenaCls: "league-3" };
-      if (level >= 3) return { name: "⚡ Гипер-тяга", cls: "tier-2", arenaCls: "league-2" };
-      if (level >= 1) return { name: "🚀 Ускорение", cls: "tier-1", arenaCls: "league-1" };
+      if (level >= 5) return { name: "🔥 Турбо", cls: "tier-3", arenaCls: "league-3" };
+      if (level >= 3) return { name: "⚡ Гипер", cls: "tier-2", arenaCls: "league-2" };
+      if (level >= 1) return { name: "🚀 Ускор.", cls: "tier-1", arenaCls: "league-1" };
       return { name: "🌀 Базовая", cls: "", arenaCls: "" };
     }
 
@@ -966,14 +1039,14 @@
       const level = getSpeedLevel();
       const league = getLeagueInfo(level);
 
-      leagueBadgeEl.textContent = `Тяга: ${league.name}`;
+      leagueBadgeEl.textContent = league.name;
       leagueBadgeEl.className = `league-badge ${league.cls}`;
 
       arenaWrapper.classList.remove("league-1", "league-2", "league-3");
       if (league.arenaCls) arenaWrapper.classList.add(league.arenaCls);
 
-      runStreakPillEl.textContent = `🔥 Серия: ${runStreak}`;
-      dailyStreakPillEl.textContent = `📅 ${dailyData.streak} дн.`;
+      runStreakPillEl.textContent = `🔥 ${runStreak}`;
+      dailyStreakPillEl.textContent = `📅 ${dailyData.streak}д`;
 
       if (vaultUnlockedInRun) {
         sessionCoinsEl.textContent = totalRun;
@@ -1003,10 +1076,10 @@
 
       if (safeVault >= WITHDRAW_MIN) {
         withdrawNowBtn.classList.add("ready");
-        withdrawNowBtn.textContent = `💰 Вывести (${safeVault})`;
+        withdrawNowBtn.textContent = `💰 ${safeVault}`;
       } else {
         withdrawNowBtn.classList.remove("ready");
-        withdrawNowBtn.textContent = `💰 Вывести (100+)`;
+        withdrawNowBtn.textContent = `💰 Вывод`;
       }
 
       updateBuyLifeButton();
@@ -1153,12 +1226,10 @@
       const cy = HERO_Y;
       const totalRun = getTotalRunCoins();
 
-      // Искры короткого замыкания
       spawnSparkles(cx, cy, "#fb7185", 18);
       spawnSparkles(cx, cy - 10, "#fbbf24", 16);
       spawnSparkles(cx, cy, "#38bdf8", 12);
 
-      // Разлетающиеся детали корпуса пылесоса
       breakdownParts = [
         { kind: "nozzle", x: cx, y: cy - 22, vx: -25, vy: -190, rot: 0, vrot: -6.5 },
         { kind: "shellL", x: cx - 8, y: cy, vx: -135, vy: -155, rot: 0, vrot: -5.2 },
@@ -1168,7 +1239,6 @@
         { kind: "bag", x: cx, y: cy + 20, vx: (Math.random() - 0.5) * 70, vy: -95, rot: 0, vrot: 3.8 }
       ];
 
-      // Высыпающиеся из разорванного мешка монеты (минимум 14 монет для зрелищности, больше при полном мешке)
       const visualCoinCount = Math.min(34, Math.max(14, totalRun + 8));
       spilledCoins = [];
       for (let i = 0; i < visualCoinCount; i++) {
@@ -1186,7 +1256,6 @@
         });
       }
 
-      // Клубы дыма от перегоревшего мотора
       smokePuffs = [];
       for (let i = 0; i < 12; i++) {
         smokePuffs.push({
@@ -1322,7 +1391,7 @@
       suckedItems = [];
       particles = [];
       spawnCooldown = 0.25;
-      heartCooldown = 28 + Math.random() * 14; // Редкое появление сердечка (28–42 сек)
+      heartCooldown = 28 + Math.random() * 14;
       pendingReviveSnapshot = null;
       isRunning = true;
       isPaused = false;
@@ -1442,7 +1511,6 @@
       const gravity = 520;
       const floorY = LOGICAL_H - 18;
 
-      // Разлёт деталей пылесоса
       breakdownParts.forEach(part => {
         part.vy += gravity * dt;
         part.x += part.vx * dt;
@@ -1456,7 +1524,6 @@
         }
       });
 
-      // Фонтан высыпающихся монет с отскоками от пола
       spilledCoins.forEach(c => {
         c.vy += gravity * dt;
         c.x += c.vx * dt;
@@ -1484,7 +1551,6 @@
         }
       });
 
-      // Поднимающийся дым
       if (Math.random() < 0.45) {
         smokePuffs.push({
           x: heroX + (Math.random() - 0.5) * 18,
@@ -1548,7 +1614,6 @@
         spawnCooldown = Math.max(0.55, 1.15 / smoothSpeedMult);
       }
 
-      // Очень редкое появление сердечка (раз в 35–55 секунд после первого спавна)
       heartCooldown -= dt;
       if (heartCooldown <= 0) {
         spawnRareHeartArtifact();
@@ -1643,7 +1708,6 @@
     }
 
     function drawBreakdownScene() {
-      // Дым от перегоревшего мотора
       smokePuffs.forEach(s => {
         ctx.save();
         ctx.globalAlpha = Math.max(0, s.alpha);
@@ -1654,7 +1718,6 @@
         ctx.restore();
       });
 
-      // Разлетающиеся детали пылесоса
       breakdownParts.forEach(part => {
         ctx.save();
         ctx.translate(part.x, part.y);
@@ -1682,7 +1745,6 @@
           ctx.fill();
           ctx.stroke();
         } else if (part.kind === "bag") {
-          // Разорванный мешок
           ctx.fillStyle = "#92400e";
           ctx.strokeStyle = "#fbbf24";
           ctx.lineWidth = 1.5;
@@ -1694,7 +1756,6 @@
         ctx.restore();
       });
 
-      // Высыпающиеся и подпрыгивающие золотые монеты
       spilledCoins.forEach(c => {
         ctx.save();
         ctx.translate(c.x, c.y);
@@ -1884,7 +1945,6 @@
           ctx.stroke();
           ctx.restore();
         } else if (it.type === "heart") {
-          // Редкий артефакт с пульсирующим сияющим кольцом
           const beat = 1 + Math.sin(now * 0.011) * 0.12;
           ctx.save();
           ctx.translate(it.x, it.y);
